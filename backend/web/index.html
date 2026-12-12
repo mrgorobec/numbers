@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recall</title>
+<meta name="description" content="Remember a number, hold it through the noise, then do the maths in your head. Daily challenge and leaderboards.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c3a42;--body:#11505a;--panel:#ffd84a;--panel-ink:#13262a;--ink:#eaf6f4;--muted:#a9cfcb;--miss:#ff6f5e;--key:#1a6470;--key-hi:#23798a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0}
+button:focus-visible,input:focus-visible{outline:3px solid var(--panel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:460px;margin:0 auto;padding:20px 16px 40px}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:800}
+.streak{color:var(--muted);font-size:15px;white-space:nowrap}.streak b{color:var(--panel)}
+.modes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:16px 0 14px;background:var(--body);padding:5px;border-radius:14px}
+.modes button{min-height:44px;border-radius:10px;background:transparent;font-size:14px;font-weight:500;color:var(--muted)}
+.modes button[aria-pressed=true]{background:var(--panel);color:var(--panel-ink)}
+.device{background:var(--body);border-radius:28px;padding:14px;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.screen{background:var(--panel);color:var(--panel-ink);border-radius:18px;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;text-align:center;box-shadow:inset 0 -6px 0 rgba(0,0,0,.12)}
+.meta{font-size:14px;font-weight:500;opacity:.7}
+.digits{font-size:clamp(38px,11vw,60px);font-weight:800;letter-spacing:.06em;line-height:1.1;overflow-wrap:anywhere}
+.entry{font-size:clamp(34px,10vw,54px);font-weight:800;letter-spacing:.06em;min-height:1.2em;border-bottom:4px solid rgba(19,38,42,.25);padding:0 10px;overflow-wrap:anywhere}
+.op{font-size:24px;font-weight:700;margin-bottom:6px}
+.msg{font-size:22px;font-weight:700;margin:4px 0}
+.msg.ok{color:#0b6b43}.msg.bad{color:#b2321f}
+.big-btn{margin-top:14px;min-height:52px;padding:0 30px;border-radius:14px;background:var(--panel-ink);color:var(--panel);font-weight:700;font-size:18px}
+.toggle{margin-top:10px;min-height:44px;padding:0 16px;border-radius:12px;background:rgba(19,38,42,.12);font-weight:500;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:min(260px,100%);margin-top:8px}
+.cell{aspect-ratio:1;border-radius:10px;background:rgba(19,38,42,.14);transition:background .12s}
+.cell.on{background:var(--panel-ink)}.cell.hit{background:#2c9d6c}.cell.miss{background:var(--miss)}
+.bar{height:6px;width:100%;background:rgba(19,38,42,.15);border-radius:3px;margin-top:14px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--panel-ink);width:100%}
+.chaos{position:relative;width:100%;height:170px;overflow:hidden;margin-top:6px}
+.cz{position:absolute;left:0;top:0;font-weight:800;line-height:1;will-change:transform}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.pad button{min-height:56px;border-radius:14px;background:var(--key);font-size:24px;font-weight:700;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.pad button:active{background:var(--key-hi)}
+.pad .ok{background:var(--panel);color:var(--panel-ink)}
+.pad[hidden]{display:none}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.dots span{width:22px;height:22px;border-radius:6px;background:rgba(19,38,42,.15)}
+.dots .y{background:#2c9d6c}.dots .n{background:var(--miss)}
+.share{white-space:pre-line;font-weight:700;font-size:18px;margin:8px 0}
+.board{width:100%;text-align:left;border-collapse:collapse;font-size:15px}
+.board td{padding:6px 4px;border-bottom:1px solid rgba(19,38,42,.12)}
+.board td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.board tr.me td{font-weight:700}
+.seg{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin:6px 0 10px}
+.seg button{min-height:36px;padding:0 12px;border-radius:9px;background:rgba(19,38,42,.1);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--panel-ink);color:var(--panel)}
+.namebox{display:flex;gap:6px;width:100%;margin-top:12px}
+.namebox input{flex:1;min-height:44px;border-radius:10px;border:2px solid rgba(19,38,42,.2);background:rgba(255,255,255,.5);padding:0 10px;color:var(--panel-ink);font-size:16px}
+.namebox input.cc{flex:0 0 64px;text-transform:uppercase}
+.namebox button{min-height:44px;padding:0 14px;border-radius:10px;background:var(--panel-ink);color:var(--panel);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px}
+.stat{background:var(--body);border-radius:14px;padding:10px 8px;text-align:center}
+.stat b{display:block;font-size:24px;font-weight:800;color:var(--panel)}
+.stat span{font-size:13px;color:var(--muted)}
+.rules{margin-top:18px;font-size:15px;color:var(--muted)}.rules b{color:var(--ink)}
+.err{color:#b2321f;font-weight:500}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top"><h1>Recall</h1><div class="streak" id="streak"></div></div>
+  <div class="modes" role="group" aria-label="Game mode">
+    <button data-m="num">Numbers</button>
+    <button data-m="op">Sums</button>
+    <button data-m="grid">Grid</button>
+    <button data-m="daily">Daily</button>
+    <button data-m="top">Top</button>
+  </div>
+  <div class="device">
+    <div class="screen" id="screen" aria-live="polite"><div class="meta">Loading…</div></div>
+    <div class="pad" id="pad" hidden>
+      <button>1</button><button>2</button><button>3</button>
+      <button>4</button><button>5</button><button>6</button>
+      <button>7</button><button>8</button><button>9</button>
+      <button data-k="del" aria-label="Delete">⌫</button><button>0</button><button data-k="ok" class="ok">OK</button>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="rules" id="rules"></div>
+</main>
+<script>
+{
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- storage and API ---------- */
+class Store {
+  constructor(prefix) { this.prefix = prefix; }
+  get(key, fallback) {
+    try { const v = localStorage.getItem(this.prefix + key); return v == null ? fallback : JSON.parse(v); }
+    catch (e) { return fallback; }
+  }
+  set(key, value) { try { localStorage.setItem(this.prefix + key, JSON.stringify(value)); } catch (e) {} }
+}
+
+class ApiError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+class ApiClient {
+  /** Talks to the FastAPI backend. Keeps an anonymous token and re-registers if it is rejected. */
+  constructor(store, base = '/api') { this.store = store; this.base = base; this.token = store.get('token', null); }
+  async register() {
+    const r = await fetch(this.base + '/players', { method: 'POST' });
+    this.token = (await r.json()).token;
+    this.store.set('token', this.token);
+  }
+  async request(path, { method = 'GET', body } = {}, retry = true) {
+    if (!this.token) await this.register();
+    const r = await fetch(this.base + path, {
+      method, body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.token },
+    });
+    if (r.status === 401 && retry) { this.token = null; return this.request(path, { method, body }, false); }
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new ApiError(r.status, data.detail || 'HTTP ' + r.status);
+    return data;
+  }
+  me() { return this.request('/players/me'); }
+  updateMe(fields) { return this.request('/players/me', { method: 'PATCH', body: fields }); }
+  daily() { return this.request('/daily'); }
+  newRound(mode) { return this.request('/rounds', { method: 'POST', body: { mode } }); }
+  steps(id) { return this.request('/rounds/' + id + '/steps'); }
+  answer(id, answer) { return this.request('/rounds/' + id + '/answer', { method: 'POST', body: { answer } }); }
+  leaderboard(mode, period) { return this.request('/leaderboard?mode=' + mode + '&period=' + period); }
+}
+
+/* ---------- how each mode is shown (rules live on the server) ---------- */
+class ModeView {
+  constructor(name, label, rules) { Object.assign(this, { name, label, rules }); }
+  get usesDistraction() { return false; }
+  describe(progress) { return ''; }
+  /** Shows a round from the server and resolves with the player's answer string. */
+  async play(game, round) { throw new Error('not implemented'); }
+}
+
+class NumbersView extends ModeView {
+  constructor() { super('num', 'Numbers', '<b>Numbers.</b> A number flashes, then disappears. Type it back. Right: one digit longer next time. Two misses in a row: one digit shorter.'); }
+  describe(p) { return 'Level ' + (p.level - 2) + ' · ' + p.level + ' digits'; }
+  async play(game, round) {
+    await game.flash(round.payload, round.show_ms);
+    return game.askNumber('<div class="meta">Type the number</div>');
+  }
+}
+
+class SumsView extends ModeView {
+  constructor(name = 'op', label = 'Sums', rules = '<b>Sums.</b> Remember the number. It disappears, and for a few seconds there is no keypad; with distraction on, random numbers fly around to knock it out of your head. Then do the steps in your head, such as “add 43, then subtract 1%”, and type the result.') {
+    super(name, label, rules);
+  }
+  get usesDistraction() { return true; }
+  describe(p) {
+    const k = Math.min(3, 1 + Math.floor((p.level - 1) / 2));
+    return 'Level ' + p.level + ' · ' + (3 + Math.floor((p.level - 1) / 3)) + ' digits, ' + k + (k === 1 ? ' step' : ' steps');
+  }
+  async play(game, round) {
+    await game.flash(round.payload, round.show_ms);
+    await game.hold(round.hold_ms);
+    const steps = await game.fetchSteps(round.id);
+    return game.askNumber('<div class="meta">Take your number and</div><div class="op">' + steps.map(esc).join(', then<br>') + '</div>');
+  }
+}
+
+class DailyView extends SumsView {
+  constructor() { super('daily', 'Daily', '<b>Daily.</b> Sums rules, the same numbers for everyone today, one level harder each round, until the first miss. One go per day.'); }
+  describe(_, daily) { return daily && daily.results.length ? 'Round ' + (daily.results.length + 1) : 'Today’s challenge'; }
+}
+
+class GridView extends ModeView {
+  constructor() { super('grid', 'Grid', '<b>Grid.</b> Cells light up one after another. Tap them in the same order.'); }
+  describe(p) { return 'Level ' + (p.level - 2) + ' · ' + p.level + ' cells'; }
+  async play(game, round) {
+    const seq = round.payload.split(',').map(Number);
+    const cells = game.showGrid(16);
+    for (let i = 0; i < seq.length; i++) {
+      await game.sleep(i === 0 ? 500 : 230);
+      cells[seq[i]].classList.add('on');
+      await game.sleep(520);
+      cells[seq[i]].classList.remove('on');
+    }
+    return game.askTaps(cells, seq);
+  }
+}
+
+/* ---------- screen pieces ---------- */
+class Distraction {
+  static COLOURS = ['#13262a', '#b2321f', '#11505a', '#2c9d6c', '#6a4bc4'];
+  constructor(box) {
+    this.box = box;
+    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.items = Array.from({ length: 16 }, (_, i) => this.spawn(i % 3 !== 2));
+    this.prev = performance.now();
+    this.swap = 0;
+    requestAnimationFrame(t => this.tick(t));
+  }
+  static randomNumber() { return String(Math.floor(Math.random() * (Math.random() < 0.5 ? 10 : 1000))); }
+  spawn(isNumber) {
+    const el = document.createElement('span'), size = isNumber ? 18 + Math.random() * 18 : 14 + Math.random() * 16;
+    const colour = Distraction.COLOURS[Math.floor(Math.random() * Distraction.COLOURS.length)];
+    el.className = 'cz';
+    if (isNumber) { el.textContent = Distraction.randomNumber(); el.style.fontSize = size + 'px'; el.style.color = colour; }
+    else { el.style.width = el.style.height = size + 'px'; el.style.background = colour; el.style.borderRadius = Math.random() < 0.5 ? '50%' : '4px'; }
+    this.box.appendChild(el);
+    const speed = 60 + Math.random() * 120, angle = Math.random() * Math.PI * 2;
+    return { el, isNumber, x: Math.random() * (this.box.clientWidth - 40), y: Math.random() * (this.box.clientHeight - 36),
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
+  }
+  tick(t) {
+    if (!this.box.isConnected) return;
+    const dt = Math.min(0.05, (t - this.prev) / 1000), W = this.box.clientWidth, H = this.box.clientHeight;
+    this.prev = t; this.swap += dt;
+    const flip = this.swap > 0.35; if (flip) this.swap = 0;
+    for (const it of this.items) {
+      if (flip && it.isNumber && Math.random() < 0.6) it.el.textContent = Distraction.randomNumber();
+      if (this.still) continue;
+      it.x += it.vx * dt; it.y += it.vy * dt;
+      const w = it.el.offsetWidth, h = it.el.offsetHeight;
+      if (it.x < 0 || it.x > W - w) { it.vx *= -1; it.x = Math.max(0, Math.min(W - w, it.x)); }
+      if (it.y < 0 || it.y > H - h) { it.vy *= -1; it.y = Math.max(0, Math.min(H - h, it.y)); }
+      if (Math.random() < 0.02) { const a = Math.random() * Math.PI * 2, s = Math.hypot(it.vx, it.vy); it.vx = Math.cos(a) * s; it.vy = Math.sin(a) * s; }
+    }
+    for (const it of this.items) it.el.style.transform = 'translate(' + it.x + 'px,' + it.y + 'px)';
+    requestAnimationFrame(n => this.tick(n));
+  }
+}
+
+class Keypad {
+  constructor(el, onKey) {
+    this.el = el;
+    el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) onKey(b.dataset.k || b.textContent); });
+  }
+  set visible(v) { this.el.hidden = !v; }
+}
+
+class Leaderboard {
+  constructor(game) { this.game = game; this.mode = 'op'; this.period = 'day'; }
+  segment(items, key) {
+    return '<div class="seg">' + items.map(([v, l]) => '<button data-' + key + '="' + v + '" aria-pressed="' + (this[key] === v) + '">' + l + '</button>').join('') + '</div>';
+  }
+  async show() {
+    const g = this.game;
+    g.render(this.segment([['op', 'Sums'], ['num', 'Numbers'], ['grid', 'Grid'], ['daily', 'Daily']], 'mode') +
+      (this.mode === 'daily' ? '' : this.segment([['day', 'Today'], ['week', 'Week'], ['all', 'All time']], 'period')) + '<div class="meta">Loading…</div>');
+    let data;
+    try { data = await g.api.leaderboard(this.mode, this.period); } catch (e) { return g.showError(e); }
+    if (g.mode !== 'top') return;
+    const me = g.me || {};
+    const rows = data.rows.length
+      ? '<table class="board">' + data.rows.map(r => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.rank + '</td><td>' + esc(r.name) +
+          (r.country ? ' · ' + esc(r.country) : '') + (r.me ? ' (you)' : '') + '</td><td>' + r.value + '</td></tr>').join('') + '</table>'
+      : '<div class="meta">No results yet. Play a round to be first.</div>';
+    g.screen.querySelector('.meta').outerHTML = rows +
+      '<form class="namebox" id="nb"><input id="nick" placeholder="Your name" maxlength="24" value="' + esc(me.nickname || '') + '" aria-label="Name">' +
+      '<input id="cc" class="cc" placeholder="UA" maxlength="2" value="' + esc(me.country || '') + '" aria-label="Country code"><button>Save</button></form><div class="meta err" id="nerr"></div>';
+    g.screen.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+      if (b.dataset.mode) this.mode = b.dataset.mode;
+      if (b.dataset.period) this.period = b.dataset.period;
+      this.show();
+    });
+    g.$('#nb').onsubmit = e => { e.preventDefault(); this.saveName(); };
+  }
+  async saveName() {
+    const g = this.game, body = {};
+    const nick = g.$('#nick').value.trim(), cc = g.$('#cc').value.trim().toUpperCase();
+    if (nick) body.nickname = nick;
+    if (cc) body.country = cc;
+    try { g.me = await g.api.updateMe(body); this.show(); }
+    catch (_) { g.$('#nerr').textContent = 'Name: 2–24 letters, digits, spaces, dots or dashes. Country: two letters, like UA.'; }
+  }
+}
+
+/* ---------- controller ---------- */
+class Game {
+  constructor(root) {
+    this.$ = s => root.querySelector(s);
+    this.screen = this.$('#screen');
+    this.store = new Store('recall.');
+    this.api = new ApiClient(this.store);
+    this.views = { num: new NumbersView(), op: new SumsView(), grid: new GridView(), daily: new DailyView() };
+    this.board = new Leaderboard(this);
+    this.keypad = new Keypad(this.$('#pad'), k => this.onKey(k));
+    this.distract = this.store.get('distract', true);
+    this.mode = 'num';
+    this.me = null;
+    this.dailyState = null;
+    this.timers = [];
+    this.input = null;
+    this.busy = false;
+    this.bindKeys();
+    this.$('.modes').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b && !this.busy) { this.mode = b.dataset.m; this.idle(); }
+    });
+    this.refresh().then(() => this.idle()).catch(e => this.showError(e));
+  }
+
+  async refresh() {
+    [this.me, this.dailyState] = await Promise.all([this.api.me(), this.api.daily()]);
+    this.renderChrome();
+  }
+
+  /* timing */
+  sleep(ms) { return new Promise(r => this.timers.push(setTimeout(r, ms))); }
+  cancel() { this.timers.forEach(clearTimeout); this.timers = []; this.input = null; this.keypad.visible = false; }
+
+  /* rendering helpers used by the views */
+  render(html) { this.screen.innerHTML = html; }
+  bar(ms) {
+    this.screen.insertAdjacentHTML('beforeend', '<div class="bar"><i></i></div>');
+    this.screen.querySelector('.bar i').animate([{ width: '100%' }, { width: '0%' }], { duration: ms, easing: 'linear', fill: 'forwards' });
+  }
+  async flash(text, ms) {
+    this.render('<div class="meta">Remember</div><div class="digits">' + esc(text) + '</div>');
+    this.bar(ms);
+    await this.sleep(ms);
+  }
+  async hold(ms) {
+    if (this.distract) {
+      this.render('<div class="meta">Keep it in mind — ignore the noise</div><div class="chaos" id="chaos"></div>');
+      new Distraction(this.$('#chaos'));
+    } else this.render('<div class="meta">Keep it in mind</div><div class="msg">' + Math.round(ms / 1000) + ' seconds</div>');
+    this.bar(ms);
+    await this.sleep(ms);
+  }
+  async fetchSteps(id) {
+    for (let i = 0; i < 6; i++) {
+      try { return (await this.api.steps(id)).steps; }
+      catch (e) { if (e.status !== 425) throw e; await this.sleep(300); }
+    }
+    throw new ApiError(425, 'Steps were not released in time');
+  }
+  askNumber(promptHtml) {
+    this.render(promptHtml + '<div class="entry" id="entry"></div>');
+    this.keypad.visible = true;
+    return new Promise(resolve => { this.input = { resolve, entry: '' }; });
+  }
+  showGrid(n) {
+    this.render('<div class="meta">Watch the order</div><div class="grid">' +
+      Array.from({ length: n }, (_, i) => '<button class="cell" aria-label="Cell ' + (i + 1) + '"></button>').join('') + '</div>');
+    return [...this.screen.querySelectorAll('.cell')];
+  }
+  askTaps(cells, seq) {
+    this.screen.querySelector('.meta').textContent = 'Tap them in order';
+    const tapped = [];
+    let done = false;
+    return new Promise(resolve => cells.forEach((b, c) => b.onclick = () => {
+      if (done) return;
+      tapped.push(c);
+      const ok = c === seq[tapped.length - 1];
+      if (ok) { b.classList.add('hit'); this.timers.push(setTimeout(() => b.classList.remove('hit'), 250)); }
+      else { b.classList.add('miss'); cells[seq[tapped.length - 1]].classList.add('on'); }
+      if (!ok || tapped.length === seq.length) { done = true; resolve(tapped.join(',')); }
+    }));
+  }
+
+  /* input */
+  onKey(k) {
+    if (!this.input) return;
+    if (k === 'del') this.input.entry = this.input.entry.slice(0, -1);
+    else if (k === 'ok') {
+      if (!this.input.entry) return;
+      const { resolve, entry } = this.input;
+      this.input = null; this.keypad.visible = false;
+      return resolve(entry);
+    } else if (this.input.entry.length < 12) this.input.entry += k;
+    this.$('#entry').textContent = this.input.entry;
+  }
+  bindKeys() {
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      if (/^[0-9]$/.test(e.key)) this.onKey(e.key);
+      else if (e.key === 'Backspace') this.onKey('del');
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (this.input) this.onKey('ok');
+        else { const b = this.$('#next') || this.$('#go'); if (b) b.click(); }
+      }
+    });
+  }
+
+  /* screens */
+  renderChrome() {
+    const s = this.me ? this.me.streak : 0, p = this.me ? this.me.progress : {}, d = this.dailyState;
+    this.$('#streak').innerHTML = 'Streak <b>' + s + '</b> ' + (s === 1 ? 'day' : 'days');
+    document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === this.mode));
+    this.$('#stats').innerHTML = [['num', 'Numbers best'], ['op', 'Sums best level'], ['grid', 'Grid best'], ['daily', 'Daily today']]
+      .map(([k, label]) => '<div class="stat"><b>' + (k === 'daily' ? (d && d.results.length ? d.score : '–') : (p[k] && p[k].best) || '–') + '</b><span>' + label + '</span></div>').join('');
+    this.$('#rules').innerHTML = this.mode === 'top'
+      ? '<b>Top.</b> Best levels reached today, this week and overall. Set a name to appear on the board.'
+      : this.views[this.mode].rules;
+  }
+  showError(e) {
+    this.cancel(); this.busy = false;
+    this.render('<div class="msg bad">Something went wrong</div><div class="meta">' + esc(e.message) + '</div><button class="big-btn" id="go">Try again</button>');
+    this.$('#go').onclick = () => this.idle();
+  }
+  idle() {
+    this.cancel();
+    this.renderChrome();
+    if (this.mode === 'top') return this.board.show();
+    if (this.mode === 'daily' && this.dailyState && this.dailyState.done) return this.dailySummary();
+    const v = this.views[this.mode];
+    const info = this.mode === 'daily' ? v.describe(null, this.dailyState) : v.describe(this.me.progress[this.mode]);
+    this.render('<div class="meta">' + v.label + '</div><div class="msg">' + info + '</div><button class="big-btn" id="go">Start</button>' +
+      (v.usesDistraction ? '<button class="toggle" id="dz">Distraction during pause: <b>' + (this.distract ? 'On' : 'Off') + '</b></button>' : ''));
+    this.$('#go').onclick = () => this.playRound();
+    if (v.usesDistraction) this.$('#dz').onclick = () => { this.distract = !this.distract; this.store.set('distract', this.distract); this.idle(); };
+  }
+  async playRound() {
+    this.cancel();
+    const mode = this.mode, view = this.views[mode];
+    let round;
+    this.busy = true;
+    try { round = await this.api.newRound(mode); }
+    catch (e) {
+      this.busy = false;
+      if (e.status === 409) { await this.refresh(); return this.idle(); }
+      return this.showError(e);
+    }
+    this.busy = false;
+    try {
+      const given = await view.play(this, round);
+      const result = await this.api.answer(round.id, given);
+      await this.refresh();
+      this.feedback(result, given, mode === 'daily' && result.daily_done);
+    } catch (e) { this.showError(e); }
+  }
+  feedback(res, given, last) {
+    const detail = this.mode === 'grid' || res.correct ? '' : '<div class="meta">Answer: ' + esc(res.expected) + ' · you typed ' + esc(given) + '</div>';
+    const html = '<div class="msg ' + (res.correct ? 'ok' : 'bad') + '">' + (res.correct ? 'Correct' : 'Missed') + '</div>' + detail +
+      (last ? '' : '<button class="big-btn" id="next">' + (res.correct ? 'Next' : 'Try again') + '</button>');
+    if (this.mode === 'grid') this.screen.insertAdjacentHTML('beforeend', html); else this.render(html);
+    if (last) this.timers.push(setTimeout(() => this.dailySummary(), 1400));
+    const next = this.$('#next');
+    if (next) { next.onclick = () => this.playRound(); next.focus(); }
+  }
+  shareText() {
+    const d = this.dailyState, [, m, day] = d.date.split('-');
+    return 'Recall daily ' + day + '.' + m + '\n' + d.results.map(r => r ? '🟩' : '🟥').join('') + '\nCleared ' + d.score + (d.score === 1 ? ' round' : ' rounds');
+  }
+  dailySummary() {
+    const d = this.dailyState;
+    this.render('<div class="meta">Today’s result</div><div class="dots">' + d.results.map(r => '<span class="' + (r ? 'y' : 'n') + '"></span>').join('') +
+      '</div><div class="share">' + esc(this.shareText()) + '</div><button class="big-btn" id="copy">Copy result</button><div class="meta" style="margin-top:10px">Next challenge at 00:00 UTC</div>');
+    this.$('#copy').onclick = async e => {
+      try { await navigator.clipboard.writeText(this.shareText()); e.target.textContent = 'Copied'; }
+      catch (_) { e.target.textContent = 'Copy not allowed here'; }
+    };
+  }
+}
+
+new Game(document);
+}
+</script>
+</body>
+</html>

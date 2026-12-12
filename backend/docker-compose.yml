@@ -1,0 +1,30 @@
+# Local run or a small VPS: API + Postgres.
+#   docker compose up --build   ->  http://localhost:8000
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      RECALL_DATABASE_URL: postgresql+psycopg://recall:recall@db:5432/recall
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: recall
+      POSTGRES_PASSWORD: recall
+      POSTGRES_DB: recall
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recall"]
+      interval: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:

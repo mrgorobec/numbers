@@ -1,0 +1,15 @@
+[project]
+name = "recall"
+version = "0.1.0"
+description = "Memory game backend: FastAPI + SQLModel"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]

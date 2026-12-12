@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recall</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23ffd84a%22/%3E%3Ctext x=%2232%22 y=%2244%22 font-family=%22Arial%22 font-weight=%22900%22 font-size=%2232%22 text-anchor=%22middle%22 fill=%22%2313262a%22%3E7%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Remember a number, hold it through the noise, then do the maths in your head. Daily challenge with a shareable result.">
+<meta name="claude:search" content="A memory game. A number flashes on screen, disappears, and the player types it back, sometimes after doing a quick sum with it; a grid mode asks to repeat a sequence of lit cells. Levels rise and fall with each answer, and a daily challenge gives a shareable row of results, similar to Wordle or digit-span tests.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful arcade, calm enough to concentrate
+   IDEA: a pocket handheld game with a lit display and a chunky keypad
+   PICTURE: the game screen itself, big digits on a glowing panel
+   COLOUR and TYPE: deep teal body, warm yellow display, coral for misses; Rubik throughout
+   LAYOUT: one phone-width column: modes, display, keypad, stats */
+:root{color-scheme:dark;--bg:#0c3a42;--body:#11505a;--panel:#ffd84a;--panel-ink:#13262a;--ink:#eaf6f4;--muted:#a9cfcb;--miss:#ff6f5e;--hit:#5fe0a8;--key:#1a6470;--key-hi:#23798a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:3px solid var(--panel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:460px;margin:0 auto;padding:20px 16px 40px}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:800}
+.streak{color:var(--muted);font-size:15px;white-space:nowrap}
+.streak b{color:var(--panel)}
+.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:16px 0 14px;background:var(--body);padding:5px;border-radius:14px}
+.modes button{min-height:44px;border-radius:10px;background:transparent;font-size:14px;font-weight:500;color:var(--muted)}
+.modes button[aria-pressed=true]{background:var(--panel);color:var(--panel-ink)}
+.device{background:var(--body);border-radius:28px;padding:14px;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.screen{background:var(--panel);color:var(--panel-ink);border-radius:18px;min-height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;text-align:center;box-shadow:inset 0 -6px 0 rgba(0,0,0,.12)}
+.meta{font-size:14px;font-weight:500;opacity:.7}
+.digits{font-size:clamp(38px,11vw,60px);font-weight:800;letter-spacing:.06em;line-height:1.1;overflow-wrap:anywhere}
+.entry{font-size:clamp(34px,10vw,54px);font-weight:800;letter-spacing:.06em;min-height:1.2em;border-bottom:4px solid rgba(19,38,42,.25);padding:0 10px;overflow-wrap:anywhere}
+.op{font-size:26px;font-weight:700;margin-bottom:6px}
+.msg{font-size:22px;font-weight:700;margin:4px 0}
+.msg.ok{color:#0b6b43}.msg.bad{color:#b2321f}
+.big-btn{margin-top:14px;min-height:52px;padding:0 30px;border-radius:14px;background:var(--panel-ink);color:var(--panel);font-weight:700;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:min(260px,100%);margin-top:8px}
+.cell{aspect-ratio:1;border-radius:10px;background:rgba(19,38,42,.14);transition:background .12s}
+.cell.on{background:var(--panel-ink)}
+.cell.hit{background:#2c9d6c}.cell.miss{background:var(--miss)}
+.bar{height:6px;width:100%;background:rgba(19,38,42,.15);border-radius:3px;margin-top:14px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--panel-ink);width:100%}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.pad button{min-height:56px;border-radius:14px;background:var(--key);font-size:24px;font-weight:700;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.pad button:active{background:var(--key-hi)}
+.pad .ok{background:var(--panel);color:var(--panel-ink)}
+.pad[hidden]{display:none}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.dots span{width:22px;height:22px;border-radius:6px;background:rgba(19,38,42,.15)}
+.dots .y{background:#2c9d6c}.dots .n{background:var(--miss)}
+.share{white-space:pre-line;font-weight:700;font-size:18px;margin:8px 0}
+.chaos{position:relative;width:100%;height:170px;overflow:hidden;margin-top:6px}
+.cz{position:absolute;left:0;top:0;font-weight:800;line-height:1;will-change:transform}
+.cz.shape{display:block}
+.toggle{margin-top:10px;min-height:44px;padding:0 16px;border-radius:12px;background:rgba(19,38,42,.12);font-weight:500;font-size:15px}
+.toggle b{font-weight:700}
+</style>
+<main class="wrap">
+  <div class="top"><h1>Recall</h1><div class="streak" id="streak"></div></div>
+  <div class="modes" role="group" aria-label="Game mode">
+    <button data-m="num">Numbers</button>
+    <button data-m="op">Sums</button>
+    <button data-m="grid">Grid</button>
+    <button data-m="daily">Daily</button>
+  </div>
+  <div class="device">
+    <div class="screen" id="screen" aria-live="polite"></div>
+    <div class="pad" id="pad">
+      <button>1</button><button>2</button><button>3</button>
+      <button>4</button><button>5</button><button>6</button>
+      <button>7</button><button>8</button><button>9</button>
+      <button data-k="del" aria-label="Delete">⌫</button><button>0</button><button data-k="ok" class="ok">OK</button>
+    </div>
+  </div>
+</main>
+<style>
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px}
+.stat{background:var(--body);border-radius:14px;padding:10px 8px;text-align:center}
+.stat b{display:block;font-size:24px;font-weight:800;color:var(--panel)}
+.stat span{font-size:13px;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin-top:16px}
+.rules{margin-top:18px;font-size:15px;color:var(--muted)}
+.rules b{color:var(--ink)}
+</style>
+<section class="wrap" style="padding-top:0">
+  <div class="stats" id="stats"></div>
+  <div class="rules" id="rules"></div>
+  <p class="note">Progress is kept in this browser.</p>
+</section>
+<script>
+{
+/* ---------- storage, dates, randomness ---------- */
+class Store {
+  constructor(prefix) { this.prefix = prefix; }
+  get(key, fallback) {
+    try { const v = localStorage.getItem(this.prefix + key); return v == null ? fallback : JSON.parse(v); }
+    catch (e) { return fallback; }
+  }
+  set(key, value) { try { localStorage.setItem(this.prefix + key, JSON.stringify(value)); } catch (e) {} }
+}
+
+class Calendar {
+  static key(d = new Date()) { return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+  static yesterdayKey() { const d = new Date(); d.setDate(d.getDate() - 1); return Calendar.key(d); }
+}
+
+class Rand {
+  /** Deterministic generator (mulberry32): same seed, same numbers on every device. */
+  static seeded(seed) {
+    let a = seed;
+    return () => {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  static int(rng, min, max) { return min + Math.floor(rng() * (max - min + 1)); }
+  static digits(length, rng) {
+    let s = String(Rand.int(rng, 1, 9));
+    for (let i = 1; i < length; i++) s += Rand.int(rng, 0, 9);
+    return s;
+  }
+}
+
+/* ---------- game rules ---------- */
+class StepChain {
+  /** Mental-arithmetic steps with a whole-number result: a percent step always follows an
+      "add" that rounds up to a whole hundred (657 → add 43 → 700 → subtract 1% → 693). */
+  constructor(rng) { this.rng = rng; }
+  build(value, count, level) {
+    const steps = [];
+    let cur = value;
+    while (steps.length < count) {
+      if (count - steps.length >= 2 && level >= 3 && this.rng() < 0.45) cur = this.roundThenPercent(cur, steps);
+      else cur = this.simpleStep(cur, level, steps);
+    }
+    return { steps, result: cur };
+  }
+  roundThenPercent(cur, steps) {
+    const add = (100 - cur % 100) % 100;
+    if (add) { steps.push('add ' + add); cur += add; }
+    const p = this.rng() < 0.5 ? 1 : 10;
+    steps.push('subtract ' + p + '%');
+    return cur - cur * p / 100;
+  }
+  simpleStep(cur, level, steps) {
+    const kind = Rand.int(this.rng, 0, cur < 1000 ? 2 : 1);
+    const a = Rand.int(this.rng, 2, level < 3 ? 9 : level < 5 ? 19 : 49);
+    if (kind === 1 && cur > a) { steps.push('subtract ' + a); return cur - a; }
+    if (kind === 2) { steps.push('double it'); return cur * 2; }
+    steps.push('add ' + a); return cur + a;
+  }
+}
+
+class Mode {
+  constructor(name, label, startLevel, rules) {
+    Object.assign(this, { name, label, startLevel, rules });
+  }
+  /** Up one level on a correct answer; down one after two misses in a row. */
+  nextLevel(level, fails, correct) {
+    if (correct) return [level + 1, 0];
+    fails += 1;
+    return fails >= 2 ? [Math.max(this.startLevel, level - 1), 0] : [level, fails];
+  }
+  describe(level) { return 'Level ' + (level - this.startLevel + 1); }
+  get usesDistraction() { return false; }
+  /** Plays one round on the game's screen and resolves with {correct, expected, given}. */
+  async play(game, level, rng) { throw new Error('not implemented'); }
+}
+
+class NumbersMode extends Mode {
+  constructor() {
+    super('num', 'Numbers', 3, '<b>Numbers.</b> A number flashes, then disappears. Type it back. Right: one digit longer next time. Two misses in a row: one digit shorter.');
+  }
+  describe(level) { return super.describe(level) + ' · ' + level + ' digits'; }
+  async play(game, level, rng) {
+    const number = Rand.digits(level, rng);
+    await game.flash(number, 900 + 450 * level);
+    const given = await game.askNumber('<div class="meta">Type the number</div>');
+    return { correct: given === number, expected: number, given };
+  }
+}
+
+class SumsMode extends Mode {
+  constructor(holdMs = 4000) {
+    super('op', 'Sums', 1, '<b>Sums.</b> Remember the number. It disappears, and for 4 seconds there is no keypad; with distraction on, random numbers and shapes fly around the screen to knock it out of your head. Then you get one to three steps, such as “add 43, then subtract 1%”: do them in your head and type the result. Higher levels bring longer numbers and more steps.');
+    this.holdMs = holdMs;
+  }
+  static shape(level) { return [3 + Math.floor((level - 1) / 3), Math.min(3, 1 + Math.floor((level - 1) / 2))]; }
+  describe(level) {
+    const [len, k] = SumsMode.shape(level);
+    return 'Level ' + level + ' · ' + len + ' digits, ' + k + (k === 1 ? ' step' : ' steps');
+  }
+  get usesDistraction() { return true; }
+  async play(game, level, rng) {
+    const [len, count] = SumsMode.shape(level);
+    const number = Rand.digits(len, rng);
+    const { steps, result } = new StepChain(rng).build(Number(number), count, level);
+    await game.flash(number, 900 + 450 * len);
+    await game.hold(this.holdMs);
+    const given = await game.askNumber('<div class="meta">Take your number and</div><div class="op">' + steps.join(', then<br>') + '</div>');
+    return { correct: given === String(result), expected: String(result), given };
+  }
+}
+
+class GridMode extends Mode {
+  constructor() {
+    super('grid', 'Grid', 3, '<b>Grid.</b> Cells light up one after another. Tap them in the same order.');
+    this.cells = 16;
+  }
+  describe(level) { return super.describe(level) + ' · ' + level + ' cells'; }
+  sequence(level, rng) {
+    const seq = [];
+    while (seq.length < level) {
+      const c = Rand.int(rng, 0, this.cells - 1);
+      if (c !== seq[seq.length - 1]) seq.push(c);
+    }
+    return seq;
+  }
+  async play(game, level, rng) {
+    const seq = this.sequence(level, rng);
+    const cells = game.showGrid(this.cells);
+    for (let i = 0; i < seq.length; i++) {
+      const c = seq[i];
+      await game.sleep(i === 0 ? 500 : 230);
+      cells[c].classList.add('on');
+      await game.sleep(520);
+      cells[c].classList.remove('on');
+    }
+    const ok = await game.askTaps(cells, seq);
+    return { correct: ok, expected: seq.join(','), given: null };
+  }
+}
+
+class DailyChallenge {
+  /** Sums rules, one level harder each round, the same numbers for everyone on the same date. */
+  constructor(sums, store, maxRounds = 9) {
+    Object.assign(this, { sums, store, maxRounds, name: 'daily', label: 'Daily' });
+    this.rules = '<b>Daily.</b> Sums rules with the same numbers and steps for everyone today, one level harder each round, until the first miss. One go per day; share the result.';
+    const saved = store.get('daily', null);
+    this.state = saved && saved.date === Calendar.key() ? saved : { date: Calendar.key(), res: [], done: false };
+  }
+  get usesDistraction() { return true; }
+  get round() { return this.state.res.length; }
+  get done() { return this.state.done; }
+  get score() { return this.state.res.filter(Boolean).length; }
+  describe() { return this.round ? 'Round ' + (this.round + 1) + ' of up to ' + this.maxRounds : 'Today’s challenge · up to ' + this.maxRounds + ' rounds'; }
+  play(game) { return this.sums.play(game, this.round + 1, Rand.seeded(this.state.date * 100 + this.round)); }
+  record(correct) {
+    this.state.res.push(correct);
+    if (!correct || this.round >= this.maxRounds) this.state.done = true;
+    this.store.set('daily', this.state);
+  }
+  shareText() {
+    const d = String(this.state.date);
+    return 'Recall daily ' + d.slice(6) + '.' + d.slice(4, 6) + '\n' + this.state.res.map(r => r ? '🟩' : '🟥').join('') +
+      '\nCleared ' + this.score + (this.score === 1 ? ' round' : ' rounds');
+  }
+}
+
+/* ---------- player state ---------- */
+class Progress {
+  constructor(store, modes) {
+    this.store = store;
+    const starts = Object.fromEntries(modes.map(m => [m.name, m.startLevel]));
+    const zeros = Object.fromEntries(modes.map(m => [m.name, 0]));
+    this.level = Object.assign(starts, store.get('lv', {}));
+    this.fails = Object.assign({ ...zeros }, store.get('fails', {}));
+    this.best = Object.assign({ ...zeros, daily: 0 }, store.get('best', {}));
+  }
+  record(mode, level, correct) {
+    [this.level[mode.name], this.fails[mode.name]] = mode.nextLevel(this.level[mode.name], this.fails[mode.name], correct);
+    if (correct) this.best[mode.name] = Math.max(this.best[mode.name], level);
+    this.save();
+  }
+  recordDaily(score) { this.best.daily = Math.max(this.best.daily, score); this.save(); }
+  save() { this.store.set('lv', this.level); this.store.set('fails', this.fails); this.store.set('best', this.best); }
+}
+
+class Streak {
+  constructor(store) { this.store = store; this.data = store.get('days', { last: 0, streak: 0 }); }
+  get current() {
+    const live = this.data.last === Calendar.key() || this.data.last === Calendar.yesterdayKey();
+    return live ? this.data.streak : 0;
+  }
+  markPlayed() {
+    const today = Calendar.key();
+    if (this.data.last === today) return;
+    this.data = { last: today, streak: this.data.last === Calendar.yesterdayKey() ? this.data.streak + 1 : 1 };
+    this.store.set('days', this.data);
+  }
+}
+
+/* ---------- screen pieces ---------- */
+class Distraction {
+  static COLOURS = ['#13262a', '#b2321f', '#11505a', '#2c9d6c', '#6a4bc4'];
+  constructor(box) {
+    this.box = box;
+    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.items = Array.from({ length: 16 }, (_, i) => this.spawn(i % 3 !== 2));
+    this.prev = performance.now();
+    this.swap = 0;
+    requestAnimationFrame(t => this.tick(t));
+  }
+  static randomNumber() { return String(Math.floor(Math.random() * (Math.random() < 0.5 ? 10 : 1000))); }
+  spawn(isNumber) {
+    const el = document.createElement('span'), size = isNumber ? 18 + Math.random() * 18 : 14 + Math.random() * 16;
+    const colour = Distraction.COLOURS[Math.floor(Math.random() * Distraction.COLOURS.length)];
+    el.className = 'cz';
+    if (isNumber) { el.textContent = Distraction.randomNumber(); el.style.fontSize = size + 'px'; el.style.color = colour; }
+    else { el.style.width = el.style.height = size + 'px'; el.style.background = colour; el.style.borderRadius = Math.random() < 0.5 ? '50%' : '4px'; }
+    this.box.appendChild(el);
+    const speed = 60 + Math.random() * 120, angle = Math.random() * Math.PI * 2;
+    return { el, isNumber, x: Math.random() * (this.box.clientWidth - 40), y: Math.random() * (this.box.clientHeight - 36),
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
+  }
+  tick(t) {
+    if (!this.box.isConnected) return;
+    const dt = Math.min(0.05, (t - this.prev) / 1000), W = this.box.clientWidth, H = this.box.clientHeight;
+    this.prev = t; this.swap += dt;
+    const flip = this.swap > 0.35; if (flip) this.swap = 0;
+    for (const it of this.items) {
+      if (flip && it.isNumber && Math.random() < 0.6) it.el.textContent = Distraction.randomNumber();
+      if (this.still) continue;
+      it.x += it.vx * dt; it.y += it.vy * dt;
+      const w = it.el.offsetWidth, h = it.el.offsetHeight;
+      if (it.x < 0 || it.x > W - w) { it.vx *= -1; it.x = Math.max(0, Math.min(W - w, it.x)); }
+      if (it.y < 0 || it.y > H - h) { it.vy *= -1; it.y = Math.max(0, Math.min(H - h, it.y)); }
+      if (Math.random() < 0.02) { const a = Math.random() * Math.PI * 2, s = Math.hypot(it.vx, it.vy); it.vx = Math.cos(a) * s; it.vy = Math.sin(a) * s; }
+    }
+    for (const it of this.items) it.el.style.transform = 'translate(' + it.x + 'px,' + it.y + 'px)';
+    requestAnimationFrame(n => this.tick(n));
+  }
+}
+
+class Keypad {
+  constructor(el, onKey) {
+    this.el = el;
+    el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) onKey(b.dataset.k || b.textContent); });
+  }
+  set visible(v) { this.el.hidden = !v; }
+}
+
+/* ---------- controller ---------- */
+class Game {
+  constructor(root) {
+    this.$ = s => root.querySelector(s);
+    this.screen = this.$('#screen');
+    this.store = new Store('recall.');
+    this.sums = new SumsMode();
+    this.modes = { num: new NumbersMode(), op: this.sums, grid: new GridMode() };
+    this.daily = new DailyChallenge(this.sums, this.store);
+    this.progress = new Progress(this.store, Object.values(this.modes));
+    this.streak = new Streak(this.store);
+    this.distract = this.store.get('distract', true);
+    this.keypad = new Keypad(this.$('#pad'), k => this.onKey(k));
+    this.mode = 'num';
+    this.timers = [];
+    this.input = null;   // pending {resolve, entry} while waiting for a typed answer
+    this.bindGlobalKeys();
+    this.$('.modes').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b) { this.mode = b.dataset.m; this.idle(); }
+    });
+    this.idle();
+  }
+
+  get current() { return this.mode === 'daily' ? this.daily : this.modes[this.mode]; }
+
+  /* timing */
+  sleep(ms) { return new Promise(r => this.timers.push(setTimeout(r, ms))); }
+  cancel() { this.timers.forEach(clearTimeout); this.timers = []; this.input = null; this.keypad.visible = false; }
+
+  /* rendering helpers used by modes */
+  render(html) { this.screen.innerHTML = html; }
+  bar(ms) {
+    this.screen.insertAdjacentHTML('beforeend', '<div class="bar"><i></i></div>');
+    this.screen.querySelector('.bar i').animate([{ width: '100%' }, { width: '0%' }], { duration: ms, easing: 'linear', fill: 'forwards' });
+  }
+  async flash(text, ms) {
+    this.render('<div class="meta">Remember</div><div class="digits">' + text + '</div>');
+    this.bar(ms);
+    await this.sleep(ms);
+  }
+  async hold(ms) {
+    if (this.distract) {
+      this.render('<div class="meta">Keep it in mind — ignore the noise</div><div class="chaos" id="chaos"></div>');
+      new Distraction(this.$('#chaos'));
+    } else this.render('<div class="meta">Keep it in mind</div><div class="msg">' + ms / 1000 + ' seconds</div>');
+    this.bar(ms);
+    await this.sleep(ms);
+  }
+  askNumber(promptHtml) {
+    this.render(promptHtml + '<div class="entry" id="entry"></div>');
+    this.keypad.visible = true;
+    return new Promise(resolve => { this.input = { resolve, entry: '' }; });
+  }
+  showGrid(n) {
+    this.render('<div class="meta">Watch the order</div><div class="grid">' +
+      Array.from({ length: n }, (_, i) => '<button class="cell" aria-label="Cell ' + (i + 1) + '"></button>').join('') + '</div>');
+    return [...this.screen.querySelectorAll('.cell')];
+  }
+  askTaps(cells, seq) {
+    this.screen.querySelector('.meta').textContent = 'Tap them in order';
+    let i = 0;
+    return new Promise(resolve => cells.forEach((b, c) => b.onclick = () => {
+      if (i >= seq.length) return;
+      if (c === seq[i]) {
+        b.classList.add('hit'); this.timers.push(setTimeout(() => b.classList.remove('hit'), 250));
+        if (++i === seq.length) resolve(true);
+      } else { b.classList.add('miss'); cells[seq[i]].classList.add('on'); i = seq.length; resolve(false); }
+    }));
+  }
+
+  /* input */
+  onKey(k) {
+    if (!this.input) return;
+    if (k === 'del') this.input.entry = this.input.entry.slice(0, -1);
+    else if (k === 'ok') {
+      if (!this.input.entry) return;
+      const { resolve, entry } = this.input;
+      this.input = null; this.keypad.visible = false;
+      return resolve(entry.replace(/^0+(?=\d)/, ''));
+    } else if (this.input.entry.length < 12) this.input.entry += k;
+    this.$('#entry').textContent = this.input.entry;
+  }
+  bindGlobalKeys() {
+    document.addEventListener('keydown', e => {
+      if (/^[0-9]$/.test(e.key)) this.onKey(e.key);
+      else if (e.key === 'Backspace') this.onKey('del');
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (this.input) this.onKey('ok');
+        else { const b = this.$('#next') || this.$('#go'); if (b) b.click(); }
+      }
+    });
+  }
+
+  /* screens */
+  renderChrome() {
+    const s = this.streak.current;
+    this.$('#streak').innerHTML = 'Streak <b>' + s + '</b> ' + (s === 1 ? 'day' : 'days');
+    document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === this.mode));
+    const best = this.progress.best;
+    this.$('#stats').innerHTML = [['num', 'Numbers best'], ['op', 'Sums best level'], ['grid', 'Grid best'], ['daily', 'Daily best']]
+      .map(([k, label]) => '<div class="stat"><b>' + (best[k] || '–') + '</b><span>' + label + '</span></div>').join('');
+    this.$('#rules').innerHTML = this.current.rules;
+  }
+  idle() {
+    this.cancel();
+    this.renderChrome();
+    const m = this.current;
+    if (m === this.daily && this.daily.done) return this.dailySummary();
+    const info = m === this.daily ? m.describe() : m.describe(this.progress.level[m.name]);
+    this.render('<div class="meta">' + m.label + '</div><div class="msg">' + info + '</div><button class="big-btn" id="go">Start</button>' +
+      (m.usesDistraction ? '<button class="toggle" id="dz">Distraction during pause: <b>' + (this.distract ? 'On' : 'Off') + '</b></button>' : ''));
+    this.$('#go').onclick = () => this.playRound();
+    if (m.usesDistraction) this.$('#dz').onclick = () => { this.distract = !this.distract; this.store.set('distract', this.distract); this.idle(); };
+  }
+  async playRound() {
+    this.cancel();
+    const m = this.current;
+    const level = m === this.daily ? null : this.progress.level[m.name];
+    const result = m === this.daily ? await m.play(this) : await m.play(this, level, Math.random);
+    this.streak.markPlayed();
+    if (m === this.daily) { m.record(result.correct); this.progress.recordDaily(m.score); }
+    else this.progress.record(m, level, result.correct);
+    this.renderChrome();
+    this.feedback(result, m === this.daily && m.done);
+  }
+  feedback({ correct, expected, given }, last) {
+    const detail = correct || given === null ? '' : '<div class="meta">Answer: ' + expected + ' · you typed ' + given + '</div>';
+    const html = '<div class="msg ' + (correct ? 'ok' : 'bad') + '">' + (correct ? 'Correct' : 'Missed') + '</div>' + detail +
+      (last ? '' : '<button class="big-btn" id="next">' + (correct ? 'Next' : 'Try again') + '</button>');
+    if (this.mode === 'grid') this.screen.insertAdjacentHTML('beforeend', html); else this.render(html);
+    if (last) this.timers.push(setTimeout(() => this.dailySummary(), 1300));
+    const next = this.$('#next');
+    if (next) { next.onclick = () => this.playRound(); next.focus(); }
+  }
+  dailySummary() {
+    const d = this.daily;
+    this.render('<div class="meta">Today’s result</div><div class="dots">' + d.state.res.map(r => '<span class="' + (r ? 'y' : 'n') + '"></span>').join('') +
+      '</div><div class="share">' + d.shareText().replace(/</g, '&lt;') + '</div><button class="big-btn" id="copy">Copy result</button><div class="meta" style="margin-top:10px">Next challenge tomorrow</div>');
+    this.$('#copy').onclick = async e => {
+      try { await navigator.clipboard.writeText(d.shareText()); e.target.textContent = 'Copied'; }
+      catch (_) { e.target.textContent = 'Copy not allowed here'; }
+    };
+  }
+}
+
+new Game(document);
+}
+</script>
+</body>
+</html>
