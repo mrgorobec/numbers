@@ -16,11 +16,17 @@ A memory game: remember a number, hold it through a pause full of noise, then do
 - **Daily**: Sums rules, the same numbers for everyone on the same date, one level harder each round, until the
   first miss or 9 rounds. Result can be copied and shared.
 
-## Deploy `site/` to Cloudflare Pages
+## Deploy `site/` to Cloudflare
 
-1. Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → pick this repository.
-2. Production branch: `master`. Framework preset: None. Build command: leave empty. Build output directory: `site`.
-3. Save and Deploy. Every push to `master` redeploys; other branches get preview URLs.
+The repository has `wrangler.jsonc`, which serves `site/` as static assets.
+
+Cloudflare dashboard → Workers & Pages → the `numbers` project → Settings → Build:
+
+- Build command: leave empty
+- Deploy command: `npx wrangler deploy`
+- Root directory: `/`
+
+Every push to `master` redeploys.
 
 ## Run locally
 

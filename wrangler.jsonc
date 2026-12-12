@@ -1,0 +1,8 @@
+{
+  // Cloudflare Workers static assets: serves the single-page game from site/
+  "name": "numbers",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./site"
+  }
+}
